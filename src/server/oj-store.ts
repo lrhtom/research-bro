@@ -44,6 +44,7 @@ interface ProblemRow {
     statement_md: string;
     solution_code: string;
     solution_lang: string;
+    solution_note: string;
     time_limit_ms: number;
     memory_limit_mb: number;
     is_favorite: number;
@@ -205,6 +206,9 @@ function mapProblem(r: ProblemRow): OjProblem {
         statementMd: r.statement_md,
         solutionCode: r.solution_code,
         solutionLang: r.solution_lang,
+        // 老库补列之前生成的题这一列是 NULL，映射成空串，
+        // 前端只要判「有没有」就行，不用再防一次 null
+        solutionNote: r.solution_note ?? '',
         timeLimitMs: r.time_limit_ms,
         memoryLimitMb: r.memory_limit_mb,
         isFavorite: !!r.is_favorite,
@@ -274,6 +278,7 @@ export interface NewOjProblem {
     statementMd: string;
     solutionCode: string;
     solutionLang: string;
+    solutionNote: string;
     timeLimitMs: number;
     memoryLimitMb: number;
     status: OjProblemStatus;
@@ -286,11 +291,12 @@ export function insertProblem(p: NewOjProblem): number {
     const info = db().prepare(
         `INSERT INTO oj_problems
            (type, title, difficulty, tags, statement_md, solution_code, solution_lang,
-            time_limit_ms, memory_limit_mb, status, gen_prompt, gen_warnings, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            solution_note, time_limit_ms, memory_limit_mb, status, gen_prompt, gen_warnings,
+            created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).run(
         p.type, p.title, p.difficulty, JSON.stringify(p.tags), p.statementMd,
-        p.solutionCode, p.solutionLang, p.timeLimitMs, p.memoryLimitMb,
+        p.solutionCode, p.solutionLang, p.solutionNote, p.timeLimitMs, p.memoryLimitMb,
         p.status, p.genPrompt, JSON.stringify(p.genWarnings), now, now,
     );
     return Number(info.lastInsertRowid);
@@ -306,11 +312,16 @@ const PROBLEM_PATCH_FIELDS: Record<string, { col: string; json?: boolean }> = {
     memoryLimitMb: { col: 'memory_limit_mb' },
     tags: { col: 'tags', json: true },
     difficulty: { col: 'difficulty' },
+    // 题解可以改：它是讲解，不参与判题。
+    // solutionCode 依然**不在**这张表里 —— 改了它，已有测试点的期望输出
+    // 就跟它对不上了，那道题会静默地变成一道错题。
+    solutionNote: { col: 'solution_note' },
 };
 
 export type OjProblemPatch = Partial<Pick<
     OjProblem,
-    'title' | 'statementMd' | 'status' | 'genWarnings' | 'timeLimitMs' | 'memoryLimitMb' | 'tags' | 'difficulty'
+    'title' | 'statementMd' | 'status' | 'genWarnings' | 'timeLimitMs' | 'memoryLimitMb'
+    | 'tags' | 'difficulty' | 'solutionNote'
 >>;
 
 export function updateProblem(id: number, patch: OjProblemPatch): void {

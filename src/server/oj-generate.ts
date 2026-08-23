@@ -592,6 +592,9 @@ async function runJob(job: JobState): Promise<void> {
             statementMd: problem.statementMd,
             solutionCode: problem.solutionCode,
             solutionLang: 'python',
+            // 模型没写题解也照常建题（题解不是必需分节，见 oj-parse.ts）——
+            // 详情页那一栏会给按钮让它单独补一份
+            solutionNote: problem.solutionNote,
             timeLimitMs: problem.timeLimitMs,
             memoryLimitMb: problem.memoryLimitMb,
             status: 'generating',

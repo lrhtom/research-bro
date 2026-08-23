@@ -774,3 +774,15 @@ export async function apiOjSubmissions(q: OjSubmissionQuery = {}): Promise<{
 export async function apiOjSubmission(id: number): Promise<OjSubmission> {
     return (await json<{ submission: OjSubmission }>(await fetch(`/api/oj/submissions/${id}`))).submission;
 }
+
+/**
+ * 让 AI 给这道题补一份题解。
+ *
+ * 只有「先于 solution_note 字段生成的老题」需要 —— 新题出的时候题解
+ * 是跟题面、标准解一次写好的。已经有题解时不会重复调用（除非 force）。
+ */
+export function apiOjSolutionNote(id: number, force = false): Promise<{
+    solutionNote: string; generated: boolean;
+}> {
+    return post(`/api/oj/problems/${id}/solution-note`, { force });
+}

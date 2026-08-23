@@ -340,6 +340,12 @@ CREATE TABLE IF NOT EXISTS oj_problems (
     solution_code   TEXT    NOT NULL DEFAULT '',
     solution_lang   TEXT    NOT NULL DEFAULT 'python',
 
+    -- 题解正文（Markdown）。跟 solution_code 分开存：一个是给机器跑的，
+    -- 一个是给人读的 —— 「这题为什么这么做」不该塞进代码注释里，
+    -- 那样既读不痛快，又会跟着标准解一起被喂给判题。
+    -- 老库升上来时是空串，详情页那一栏会给一个「让 AI 补一份」的按钮。
+    solution_note   TEXT    NOT NULL DEFAULT '',
+
     time_limit_ms   INTEGER NOT NULL DEFAULT 2000,
     memory_limit_mb INTEGER NOT NULL DEFAULT 256,
     is_favorite     INTEGER NOT NULL DEFAULT 0,

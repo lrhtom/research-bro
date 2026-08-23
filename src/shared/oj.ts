@@ -50,6 +50,13 @@ export interface OjProblem {
     /** AI 给的标准解，生成期望输出用的就是它 */
     solutionCode: string;
     solutionLang: string;
+    /**
+     * 题解正文（Markdown）—— 给人读的那一半。
+     *
+     * 跟 solutionCode 分开：代码是喂给判题的，讲解是讲「为什么这么做」。
+     * 早于这个字段生成的题这里是空串，详情页会给一个让 AI 补写的按钮。
+     */
+    solutionNote: string;
     timeLimitMs: number;
     memoryLimitMb: number;
     isFavorite: boolean;

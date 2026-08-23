@@ -20,6 +20,7 @@ import { addOjClient } from './oj-events.js';
 import { cancelGeneration, listActiveJobs, startGeneration } from './oj-generate.js';
 import { judgeSubmission, languageAvailable } from './oj-judge.js';
 import { testPython } from './oj-python.js';
+import { OjNoteError, ensureSolutionNote } from './oj-solution-note.js';
 import {
     deleteProblem,
     getOjSettings,
@@ -135,6 +136,29 @@ ojRouter.post('/oj/problems/:id/favorite', (req, res) => {
     const next = id === null ? null : toggleFavorite(id);
     if (next === null) { res.status(404).json({ error: '题目不存在' }); return; }
     res.json({ favorite: next });
+});
+
+/**
+ * 给这道题补一份题解（只有老题需要 —— 新题出的时候就一并写好了）。
+ *
+ * 要调模型，所以先拦一道「没配模型」，理由跟 /oj/generate 那儿一样：
+ * 不拦的话按钮点下去转半天再报 502，而真正要做的事藏在错误信息里。
+ */
+ojRouter.post('/oj/problems/:id/solution-note', async (req, res, next) => {
+    try {
+        const id = toId(req.params.id);
+        if (id === null) throw new OjError('题目不存在', 404);
+        if (!llmConfigured()) {
+            throw new OjError(
+                '还没配置大模型：去「个人中心 → AI 配置」加一套（接口地址 + API Key + 模型名）就能用了，全站共用同一套。',
+                503,
+            );
+        }
+        const force = (req.body ?? {})?.force === true;
+        res.json(await ensureSolutionNote(id, { force }));
+    } catch (e) {
+        next(e);
+    }
 });
 
 ojRouter.get('/oj/problems/:id/testcases', (req, res) => {

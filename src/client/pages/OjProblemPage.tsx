@@ -13,9 +13,11 @@ import { DifficultyBadge, StatusBadge, VerdictBadge } from '@/components/oj/Badg
 import CaseResultGrid from '@/components/oj/CaseResultGrid';
 import CodeEditor from '@/components/oj/CodeEditor';
 import SampleBlock from '@/components/oj/SampleBlock';
-import Statement from '@/components/oj/Statement';
+import OjMarkdown from '@/components/oj/OjMarkdown';
 import TestcasesTab from '@/components/oj/TestcasesTab';
-import { apiOjJudge, apiOjProblem, apiOjSubmissions, apiOjToggleFavorite } from '@/lib/api';
+import {
+    apiOjJudge, apiOjProblem, apiOjSolutionNote, apiOjSubmissions, apiOjToggleFavorite,
+} from '@/lib/api';
 import { dateText, msText } from '@/lib/format';
 import { OJ_SECTIONS } from '@/lib/nav';
 import { subscribeOjJudge } from '@/lib/oj-stream';
@@ -25,7 +27,7 @@ import type {
 } from '../../shared/oj';
 import { OJ_LANGUAGES } from '../../shared/oj';
 
-type Tab = 'statement' | 'testcases' | 'submissions';
+type Tab = 'statement' | 'solution' | 'testcases' | 'submissions';
 
 /** 草稿按「题 + 语言」分别存：同一道题用两种语言写的东西不该互相覆盖 */
 function draftKey(problemId: number, lang: OjLanguageId): string {
@@ -41,7 +43,6 @@ export default function OjProblemPage() {
     const [samples, setSamples] = useState<OjTestCase[]>([]);
     const [error, setError] = useState('');
     const [tab, setTab] = useState<Tab>('statement');
-    const [showSolution, setShowSolution] = useState(false);
 
     const [language, setLanguage] = useState<OjLanguageId>('python');
     const [code, setCode] = useState('');
@@ -263,6 +264,7 @@ export default function OjProblemPage() {
                     <div className="oj-tabs" role="tablist">
                         {([
                             ['statement', '题目', 'fa-file-lines'],
+                            ['solution', '标准解', 'fa-key'],
                             ['testcases', '测试数据', 'fa-vials'],
                             ['submissions', '本题提交', 'fa-clock-rotate-left'],
                         ] as const).map(([key, label, icon]) => (
@@ -282,42 +284,18 @@ export default function OjProblemPage() {
                     <div className="oj-pane-body">
                         {tab === 'statement' && (
                             <>
-                                <Statement md={problem.statementMd} />
+                                <OjMarkdown md={problem.statementMd} loadingText="正在渲染题面…" />
 
                                 <div className="u-head"><h2><i className="fas fa-list-ol" /> 样例</h2></div>
                                 <SampleBlock samples={samples} />
-
-                                {problem.solutionCode && (
-                                    <>
-                                        <div className="u-head">
-                                            <h2><i className="fas fa-key" /> 标准解</h2>
-                                            <button
-                                                type="button"
-                                                className="fc-btn fc-btn-quiet u-head-act"
-                                                onClick={() => setShowSolution((v) => !v)}
-                                            >
-                                                {showSolution ? '收起' : '看一眼'}
-                                            </button>
-                                        </div>
-                                        {showSolution ? (
-                                            <>
-                                                <p className="u-note">
-                                                    这份代码不只是「参考答案」—— 每个测试点的期望输出都是拿它跑出来的。
-                                                    换句话说，判题判的就是「你的输出跟它一不一样」。
-                                                </p>
-                                                <CodeEditor
-                                                    value={problem.solutionCode}
-                                                    language="python"
-                                                    height="320px"
-                                                    readOnly
-                                                />
-                                            </>
-                                        ) : (
-                                            <p className="u-note">先自己写。真卡住了再点上面那个按钮。</p>
-                                        )}
-                                    </>
-                                )}
                             </>
+                        )}
+
+                        {tab === 'solution' && (
+                            <SolutionTab
+                                problem={problem}
+                                onNote={(note) => setProblem((p) => (p ? { ...p, solutionNote: note } : p))}
+                            />
                         )}
 
                         {tab === 'testcases' && <TestcasesTab problemId={problem.id} />}
@@ -394,6 +372,110 @@ export default function OjProblemPage() {
                 </section>
             </div>
         </AppShell>
+    );
+}
+
+/**
+ * 「标准解」那一栏：Markdown 题解（含流程图 / 思维导图等）+ 代码。
+ *
+ * 前面挡一道「先自己写」的门帘。标准解现在是并排的一个标签页，
+ * 手一滑就点上了 —— 一进来就把答案铺开，这题基本就废了。
+ * 门帘只挡一次，展开之后同一道题不再问。
+ *
+ * 题解跟代码分开展示：代码是喂给判题的（每个测试点的期望输出都是拿它跑出来的），
+ * 题解讲的是「为什么这么做」。挤在一起就变成了带注释的代码，两边都读不痛快。
+ */
+function SolutionTab({
+    problem, onNote,
+}: { problem: OjProblem; onNote: (note: string) => void }) {
+    const [revealed, setRevealed] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    // 换一道题就把门帘重新挂上
+    useEffect(() => { setRevealed(false); setError(''); }, [problem.id]);
+
+    async function writeNote(force: boolean) {
+        setBusy(true);
+        setError('');
+        try {
+            onNote((await apiOjSolutionNote(problem.id, force)).solutionNote);
+        } catch (e) {
+            setError(e instanceof Error ? e.message : '写不出来');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    if (!problem.solutionCode) {
+        return <p className="u-empty">这道题没有标准解 —— 多半是生成到一半失败了。</p>;
+    }
+
+    if (!revealed) {
+        return (
+            <div className="oj-spoiler">
+                <i className="fas fa-eye-slash" />
+                <h3>先自己写喵</h3>
+                <p>
+                    这一栏是完整题解：思路推导、复杂度分析、配图，还有那份标准解代码。
+                    真卡住了再看 —— 看过之后这道题就只剩打字了。
+                </p>
+                <button type="button" className="u-btn u-btn-primary" onClick={() => setRevealed(true)}>
+                    <i className="fas fa-eye" /> 我想好了，展开题解
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="oj-solution">
+            {problem.solutionNote ? (
+                <>
+                    <div className="u-head">
+                        <h2><i className="fas fa-lightbulb" /> 题解</h2>
+                        <button
+                            type="button"
+                            className="fc-btn fc-btn-quiet u-head-act"
+                            disabled={busy}
+                            title="让 AI 重写一份"
+                            onClick={() => {
+                                if (!window.confirm('重写这份题解吗？现在这份会被覆盖掉。')) return;
+                                void writeNote(true);
+                            }}
+                        >
+                            <i className={'fas ' + (busy ? 'fa-spinner fa-spin' : 'fa-rotate')} /> 重写
+                        </button>
+                    </div>
+                    <OjMarkdown md={problem.solutionNote} loadingText="正在渲染题解…" />
+                </>
+            ) : (
+                <div className="oj-note-missing">
+                    <p className="u-note">
+                        <i className="fas fa-circle-info" />
+                        这道题出的时候还没有「题解」这一栏，所以只有代码没有讲解。
+                        可以让 AI 照着题面和标准解补一份 —— 写好会存下来，下次直接看。
+                    </p>
+                    <button
+                        type="button"
+                        className="u-btn u-btn-primary"
+                        disabled={busy}
+                        onClick={() => void writeNote(false)}
+                    >
+                        <i className={'fas ' + (busy ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles')} />
+                        {busy ? ' 正在写…' : ' 让 AI 写一份题解'}
+                    </button>
+                </div>
+            )}
+
+            {error && <p className="fc-error"><i className="fas fa-circle-xmark" /> {error}</p>}
+
+            <div className="u-head"><h2><i className="fas fa-key" /> 标准解代码</h2></div>
+            <p className="u-note">
+                这份代码不只是「参考答案」—— 每个测试点的期望输出都是拿它跑出来的。
+                换句话说，判题判的就是「你的输出跟它一不一样」。
+            </p>
+            <CodeEditor value={problem.solutionCode} language="python" height="360px" readOnly />
+        </div>
     );
 }
 

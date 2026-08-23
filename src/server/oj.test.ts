@@ -52,6 +52,7 @@ function makeProblem(patch: Partial<NewOjProblem> = {}): number {
         statementMd: '## 题目描述\n给定数组…',
         solutionCode: 'print(1)',
         solutionLang: 'python',
+        solutionNote: '',
         timeLimitMs: 2000,
         memoryLimitMb: 256,
         status: 'ready',
@@ -214,6 +215,23 @@ print(sum(map(int, input().split())))
         expect(p.statementMd).toContain('求和');
         expect(p.solutionCode).toContain('print');
         expect(p.plans).toHaveLength(1);
+    });
+
+    it('有 <solution_note> 就解析出来', () => {
+        const withNote = good.replace(
+            '<plans>',
+            '<solution_note>\n## 思路\n\n累加即可。\n</solution_note>\n<plans>',
+        );
+        expect(parseProblemResponse(withNote).solutionNote).toContain('## 思路');
+    });
+
+    it('没有 <solution_note> 也照常出题，不整题重试', () => {
+        // 题解是给人读的，判题只依赖 <solution> 那份代码。
+        // 为一段讲解把已经出好、测试点也造完的题整个推倒重来，代价完全不划算 ——
+        // 详情页那一栏会给按钮让 AI 单独补一份
+        const p = parseProblemResponse(good);
+        expect(p.solutionNote).toBe('');
+        expect(p.solutionCode).toContain('print');
     });
 
     it('缺必需分节时抛错，并点名缺的是哪几个', () => {
@@ -438,6 +456,31 @@ describe('题目更新', () => {
         expect(p.status).toBe('partial');
         expect(p.genWarnings).toEqual(['某计划失败']);
         expect(p.solutionCode).toBe('print(1)');
+    });
+
+    it('题解可以改，但标准解仍然改不动', () => {
+        // 题解是讲解、不参与判题，随时能重写；
+        // 标准解一旦改了，已有测试点的期望输出就跟它对不上了
+        const id = makeProblem();
+        updateProblem(id, { solutionNote: '## 思路\n\n用哈希表。' });
+        expect(getProblem(id)!.solutionNote).toContain('哈希表');
+        expect(getProblem(id)!.solutionCode).toBe('print(1)');
+    });
+
+    it('老库补列之后，之前的题读出来是空串而不是 null', () => {
+        // 模拟真实的升级路径：先把列删掉当作「补列之前的老库」，塞一行进去，
+        // 再跑一次 initSchema 让 applyColumnMigrations 把列加回来。
+        // 加列用的是 NOT NULL DEFAULT ''，所以老行会被填成空串 ——
+        // 前端只要判「有没有题解」，不用再防一次 null。
+        const id = makeProblem();
+        conn.exec('ALTER TABLE oj_problems DROP COLUMN solution_note');
+        expect(conn.prepare('PRAGMA table_info(oj_problems)').all()
+            .some((c) => (c as { name: string }).name === 'solution_note')).toBe(false);
+
+        initSchema(conn);
+
+        expect(getProblem(id)!.solutionNote).toBe('');
+        expect(getProblem(id)!.solutionCode).toBe('print(1)');
     });
 
     it('空补丁不炸也不动数据', () => {

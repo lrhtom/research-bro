@@ -812,3 +812,52 @@
     color: var(--ink-2);
 }
 .oj-log-line { white-space: pre-wrap; word-break: break-word; }
+
+/* ============================================================
+   标准解那一栏
+   ============================================================ */
+
+/* 「先自己写」的门帘。标准解现在是并排的标签页，手一滑就点上了 —— 挡一道 */
+.oj-spoiler {
+    text-align: center;
+    padding: var(--sp-12) var(--sp-4);
+    color: var(--ink-3);
+}
+.oj-spoiler > i { font-size: 34px; color: var(--ink-4); opacity: 0.55; }
+.oj-spoiler h3 { margin: var(--sp-4) 0 var(--sp-2); color: var(--ink); font-size: var(--fs-lg); }
+.oj-spoiler p { margin: 0 auto var(--sp-5); max-width: 40em; line-height: 1.75; }
+
+.oj-solution { display: grid; gap: var(--sp-2); }
+
+.oj-note-missing {
+    display: grid;
+    gap: var(--sp-3);
+    justify-items: start;
+    padding: var(--sp-4);
+    border-radius: var(--radius-md);
+    background: var(--paper-2);
+}
+
+/* mermaid 画出来的图。跟记忆卡那边同名类，样式也该一致 ——
+   但那份写在 flashcards.css 的 .fc-diagram 上，这里补一条居中和留白，
+   免得题解里的图贴着正文 */
+.oj-statement .fc-diagram {
+    margin: var(--sp-5) 0;
+    padding: var(--sp-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    /* 思维导图可以很宽，横向给滚动而不是撑破分栏 */
+    overflow-x: auto;
+    text-align: center;
+}
+.oj-statement .fc-diagram svg { max-width: 100%; height: auto; display: inline-block; }
+
+/* 画失败的图：diagrams.ts 会把 language-mermaid 换成 language-mermaid-broken，
+   代码块留在原地。宁可看到源码，也不该看到空白 —— 但要标出来它没画成 */
+.oj-statement code.language-mermaid-broken {
+    display: block;
+    border-left: 3px solid var(--warn);
+    padding-left: var(--sp-3);
+    color: var(--ink-2);
+}

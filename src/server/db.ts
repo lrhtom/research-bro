@@ -71,6 +71,9 @@ function applyColumnMigrations(target: Database.Database): void {
 
     addColumn('plans', 'favorite', 'favorite INTEGER NOT NULL DEFAULT 0');
     addColumn('cards', 'favorite', 'favorite INTEGER NOT NULL DEFAULT 0');
+    // 题解正文。比 oj_problems 这张表本身晚加，所以老库要在这儿补上 ——
+    // 补之前生成的题只是这一列为空，详情页会给按钮让 AI 补一份。
+    addColumn('oj_problems', 'solution_note', "solution_note TEXT NOT NULL DEFAULT ''");
 
     // 计划列表默认按「先收藏、再自定义顺序」排
     target.exec(

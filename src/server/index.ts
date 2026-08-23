@@ -16,6 +16,7 @@ import { speakingRouter } from './routes-speaking.js';
 import { assistantRouter } from './routes-assistant.js';
 import { notesRouter } from './routes-notes.js';
 import { OjError, ojRouter } from './routes-oj.js';
+import { OjNoteError } from './oj-solution-note.js';
 import { StudyError } from './study.js';
 import { SpeakingError } from './speaking.js';
 import { AssistantError } from './assistant.js';
@@ -103,7 +104,7 @@ export function createApp(): express.Express {
         if (err instanceof StudyError || err instanceof SpeakingError
             || err instanceof AssistantError || err instanceof LlmError
             || err instanceof LlmModelError || err instanceof ScenarioError
-            || err instanceof OjError) {
+            || err instanceof OjError || err instanceof OjNoteError) {
             res.status(err.status).json({ error: err.message });
             return;
         }

@@ -26,6 +26,8 @@ export interface ParsedOjProblem {
     tags: string[];
     statementMd: string;
     solutionCode: string;
+    /** 题解正文。模型没给就是空串 —— 它不是必需分节，理由见 parseProblemResponse */
+    solutionNote: string;
     plans: OjTestPlan[];
 }
 
@@ -138,6 +140,15 @@ export function parseProblemResponse(text: string): ParsedOjProblem {
         throw new Error('AI 返回的 <solution> 分节是空的');
     }
 
+    /**
+     * 题解**不是**必需分节：缺了不整题重试。
+     *
+     * 判题只依赖 <solution> 那份代码，题解纯粹是给人读的。
+     * 为了一段讲解把一道已经出好、测试点也造完的题整个推倒重来，
+     * 代价和收益完全不成比例 —— 详情页那一栏会给个按钮让 AI 单独补一份。
+     */
+    const solutionNote = (extractTag(text, 'solution_note') ?? '').trim();
+
     const difficultyRaw = extractTag(text, 'difficulty');
     const difficulty: OjDifficulty = VALID_DIFFICULTIES.includes(difficultyRaw as OjDifficulty)
         ? (difficultyRaw as OjDifficulty)
@@ -159,6 +170,7 @@ export function parseProblemResponse(text: string): ParsedOjProblem {
         tags,
         statementMd: statementMd as string,
         solutionCode,
+        solutionNote,
         plans: parsePlans(plansRaw as string),
     };
 }
